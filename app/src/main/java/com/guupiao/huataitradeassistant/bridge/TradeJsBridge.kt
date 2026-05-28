@@ -1,5 +1,6 @@
 package com.guupiao.huataitradeassistant.bridge
 
+import android.content.ComponentName
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
@@ -15,6 +16,10 @@ class TradeJsBridge(
 ) {
 
     private val configStore = TradeConfigStore(activity)
+    private val serviceComponentName = ComponentName(
+        activity,
+        TradeAccessibilityService::class.java
+    ).flattenToString()
 
     /** 返回默认配置和最近保存的配置，方便调试页初始化。 */
     @JavascriptInterface
@@ -70,7 +75,7 @@ class TradeJsBridge(
     /** 预览单个点位，用悬浮标记帮助调试坐标。 */
     @JavascriptInterface
     fun previewPoint(configJson: String, pointKey: String): String {
-        val service = TradeAccessibilityService.instance ?: return error("无障碍服务未开启")
+        val service = requireActiveService() ?: return buildAccessibilityUnavailableMessage()
         return runCatching {
             service.previewPoint(JSONObject(configJson), pointKey)
             success("已预览点位: $pointKey")
@@ -80,7 +85,7 @@ class TradeJsBridge(
     /** 执行最小点击验证，用来确认真机手势派发是否正常。 */
     @JavascriptInterface
     fun runBasicTap(configJson: String): String {
-        val service = TradeAccessibilityService.instance ?: return error("无障碍服务未开启")
+        val service = requireActiveService() ?: return buildAccessibilityUnavailableMessage()
         return runCatching {
             val config = JSONObject(configJson)
             val packageName = config.optString("packageName", "").trim()
@@ -96,7 +101,7 @@ class TradeJsBridge(
     /** 执行最小复制验证，尝试把点位附近文本复制到系统剪贴板。 */
     @JavascriptInterface
     fun runCopyProbe(configJson: String): String {
-        val service = TradeAccessibilityService.instance ?: return error("无障碍服务未开启")
+        val service = requireActiveService() ?: return buildAccessibilityUnavailableMessage()
         return runCatching {
             val config = JSONObject(configJson)
             val packageName = config.optString("packageName", "").trim()
@@ -112,7 +117,7 @@ class TradeJsBridge(
     /** 执行一次完整的华泰填单测试流程。 */
     @JavascriptInterface
     fun runTradeFill(configJson: String): String {
-        val service = TradeAccessibilityService.instance ?: return error("无障碍服务未开启")
+        val service = requireActiveService() ?: return buildAccessibilityUnavailableMessage()
         return runCatching {
             val config = JSONObject(configJson)
             val packageName = config.optString("packageName", "").trim()
@@ -130,10 +135,19 @@ class TradeJsBridge(
     fun getAccessibilityStatus(): String {
         val data = JSONObject()
         data.put("ok", true)
-        data.put("message", if (TradeAccessibilityService.isServiceReady()) "无障碍服务已连接" else "无障碍服务未连接")
+        data.put(
+            "message",
+            when {
+                TradeAccessibilityService.isServiceReady() -> "无障碍服务已连接"
+                isAccessibilityServiceEnabledInSystem() -> "系统里已开启无障碍服务，但当前服务进程还未连上"
+                else -> "无障碍服务未开启"
+            }
+        )
         data.put("deviceInfo", buildDeviceInfo())
         data.put("currentPackage", TradeAccessibilityService.instance?.currentWindowPackageName() ?: "")
         data.put("lastCopiedText", TradeAccessibilityService.instance?.getLastCopiedText() ?: "")
+        data.put("serviceEnabledInSystem", isAccessibilityServiceEnabledInSystem())
+        data.put("serviceInstanceReady", TradeAccessibilityService.isServiceReady())
         return data.toString()
     }
 
@@ -162,6 +176,20 @@ class TradeJsBridge(
         return JSONObject().put("ok", false).put("message", message).toString()
     }
 
+    /** 只有服务真实连上后，才允许执行点击和复制动作。 */
+    private fun requireActiveService(): TradeAccessibilityService? {
+        return TradeAccessibilityService.instance
+    }
+
+    /** 构造更具体的无障碍不可用提示，区分未开启和未连上。 */
+    private fun buildAccessibilityUnavailableMessage(): String {
+        return if (isAccessibilityServiceEnabledInSystem()) {
+            error("系统里已勾选无障碍服务，但服务进程还没连上。请把“Huatai Trade Helper”先关闭再重新打开一次，然后回到页面点“刷新状态”。如果刚安装或刚更新 App，这种情况比较常见。")
+        } else {
+            error("无障碍服务未开启，请先到系统设置里打开“Huatai Trade Helper”。")
+        }
+    }
+
     /** 真正执行包名拉起，供多个按钮复用。 */
     private fun launchTargetAppInternal(packageName: String) {
         val launchIntent = activity.packageManager.getLaunchIntentForPackage(packageName)
@@ -178,5 +206,16 @@ class TradeJsBridge(
             .put("heightPx", metrics.heightPixels)
             .put("density", metrics.density)
             .put("packageName", activity.packageName)
+    }
+
+    /** 判断系统设置里是否已经勾选了当前无障碍服务。 */
+    private fun isAccessibilityServiceEnabledInSystem(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            activity.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabledServices
+            .split(':')
+            .any { it.equals(serviceComponentName, ignoreCase = true) }
     }
 }
