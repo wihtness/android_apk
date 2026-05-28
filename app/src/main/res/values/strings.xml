@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Huatai Trade Assistant</string>
+    <string name="accessibility_service_name">Huatai Trade Helper</string>
+    <string name="accessibility_service_desc">Provide coordinate-based trading assistance for Huatai mobile app testing.</string>
+</resources>

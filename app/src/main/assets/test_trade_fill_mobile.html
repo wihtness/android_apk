@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>华泰手机交易调试</title>
+    <style>
+        :root {
+            --bg: #08111f;
+            --panel: #0f1a2e;
+            --line: #24324d;
+            --text: #eef4ff;
+            --muted: #8ea0bf;
+            --accent: #2ea3ff;
+            --warn: #ff9151;
+            --good: #3ed598;
+        }
+        body {
+            margin: 0;
+            font-family: "Microsoft YaHei", sans-serif;
+            background: radial-gradient(circle at top, #15294a 0%, var(--bg) 48%);
+            color: var(--text);
+        }
+        .page {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 20px 14px 32px;
+        }
+        .panel {
+            background: rgba(15, 26, 46, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 16px;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: 24px;
+        }
+        .sub {
+            margin: 0 0 18px;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .grid-xy {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .section-title {
+            margin: 18px 0 10px;
+            font-size: 14px;
+            color: #dbe7ff;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+        input, select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #07101d;
+            color: var(--text);
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+        textarea {
+            min-height: 140px;
+            resize: vertical;
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        button {
+            border: none;
+            border-radius: 999px;
+            padding: 10px 14px;
+            background: linear-gradient(135deg, var(--accent), #5cc7ff);
+            color: white;
+            font-size: 13px;
+        }
+        button.secondary {
+            background: linear-gradient(135deg, #425777, #31435d);
+        }
+        button.warn {
+            background: linear-gradient(135deg, #ff7f4d, #ffb056);
+        }
+        .inline-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        pre {
+            margin: 16px 0 0;
+            padding: 14px;
+            background: #050b14;
+            border: 1px solid #1d2a3f;
+            border-radius: 14px;
+            min-height: 120px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #d8e5ff;
+        }
+        .tip {
+            margin-top: 16px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--muted);
+            line-height: 1.6;
+        }
+        @media (max-width: 680px) {
+            .grid, .grid-xy {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <div class="panel">
+        <h1>华泰手机交易调试</h1>
+        <p class="sub">
+            第一版优先验证“跳转华泰 APP + 无障碍坐标点击/输入”这条链路。<br>
+            先用点位预览把买卖栏、输入框和提交按钮调准，再执行完整填单测试。
+        </p>
+
+        <div class="grid">
+            <div>
+                <label for="packageName">华泰 APP 包名</label>
+                <input id="packageName" value="com.htsc.android.stock">
+            </div>
+            <div>
+                <label for="action">买卖方向</label>
+                <select id="action">
+                    <option value="buy">买入</option>
+                    <option value="sell">卖出</option>
+                </select>
+            </div>
+            <div>
+                <label for="stockCode">股票代码</label>
+                <input id="stockCode" value="600602">
+            </div>
+            <div>
+                <label for="price">委托价格</label>
+                <input id="price" value="22.30" placeholder="留空或填 0 走锁买一/锁卖一路径">
+            </div>
+            <div>
+                <label for="quantity">数量</label>
+                <input id="quantity" value="100">
+            </div>
+            <div>
+                <label for="dryRun">调试模式</label>
+                <select id="dryRun">
+                    <option value="true" selected>只预览点位</option>
+                    <option value="false">真实点击/输入</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="section-title">设备环境</div>
+        <div class="grid">
+            <div>
+                <label for="deviceInfo">屏幕与 App 信息</label>
+                <textarea id="deviceInfo" readonly></textarea>
+            </div>
+            <div>
+                <label for="currentPackage">当前前台包名</label>
+                <input id="currentPackage" readonly>
+                <div class="inline-actions">
+                    <button class="secondary" id="btnStatus">刷新无障碍状态</button>
+                    <button class="secondary" id="btnOpenApp">打开华泰 APP</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-title">时间参数（毫秒）</div>
+        <div class="grid">
+            <div>
+                <label for="afterOpenAppMs">打开 APP 后等待</label>
+                <input id="afterOpenAppMs" value="900">
+            </div>
+            <div>
+                <label for="afterTabTapMs">步骤间隔</label>
+                <input id="afterTabTapMs" value="320">
+            </div>
+        </div>
+
+        <div class="section-title">买卖栏与输入框坐标（屏幕绝对像素）</div>
+        <div class="grid-xy">
+            <div><label for="buyTabX">买入栏 X</label><input id="buyTabX" value="80"></div>
+            <div><label for="buyTabY">买入栏 Y</label><input id="buyTabY" value="2230"></div>
+            <div><label for="sellTabX">卖出栏 X</label><input id="sellTabX" value="220"></div>
+            <div><label for="sellTabY">卖出栏 Y</label><input id="sellTabY" value="2230"></div>
+
+            <div><label for="codeX">代码框 X</label><input id="codeX" value="340"></div>
+            <div><label for="codeY">代码框 Y</label><input id="codeY" value="1830"></div>
+            <div><label for="priceX">价格框 X</label><input id="priceX" value="340"></div>
+            <div><label for="priceY">价格框 Y</label><input id="priceY" value="1935"></div>
+
+            <div><label for="qtyX">数量框 X</label><input id="qtyX" value="340"></div>
+            <div><label for="qtyY">数量框 Y</label><input id="qtyY" value="2040"></div>
+            <div><label for="submitX">提交按钮 X</label><input id="submitX" value="430"></div>
+            <div><label for="submitY">提交按钮 Y</label><input id="submitY" value="2145"></div>
+        </div>
+
+        <div class="section-title">锁定价格相关坐标</div>
+        <div class="grid-xy">
+            <div><label for="lockBtnX">锁定按钮 X</label><input id="lockBtnX" value="650"></div>
+            <div><label for="lockBtnY">锁定按钮 Y</label><input id="lockBtnY" value="1935"></div>
+            <div><label for="lockBuyOneX">锁买一 X</label><input id="lockBuyOneX" value="650"></div>
+            <div><label for="lockBuyOneY">锁买一 Y</label><input id="lockBuyOneY" value="1860"></div>
+
+            <div><label for="lockSellOneX">锁卖一 X</label><input id="lockSellOneX" value="650"></div>
+            <div><label for="lockSellOneY">锁卖一 Y</label><input id="lockSellOneY" value="1790"></div>
+        </div>
+
+        <div class="section-title">单点调试</div>
+        <div class="grid">
+            <div>
+                <label for="previewKey">预览点位</label>
+                <select id="previewKey">
+                    <option value="buyTab">买入栏</option>
+                    <option value="sellTab">卖出栏</option>
+                    <option value="stockCode">代码框</option>
+                    <option value="price">价格框</option>
+                    <option value="quantity">数量框</option>
+                    <option value="lockButton">锁定按钮</option>
+                    <option value="lockBuyOne">锁买一</option>
+                    <option value="lockSellOne">锁卖一</option>
+                    <option value="submit">提交按钮</option>
+                </select>
+                <div class="inline-actions">
+                    <button class="secondary" id="btnPreview">预览单点</button>
+                </div>
+            </div>
+            <div>
+                <label for="configJson">配置 JSON 预览</label>
+                <textarea id="configJson" readonly></textarea>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button id="btnOpenSettings" class="warn">打开无障碍设置</button>
+            <button id="btnSave">保存配置</button>
+            <button id="btnLoad" class="secondary">读取已保存配置</button>
+            <button id="btnRun">执行填单测试</button>
+        </div>
+
+        <div class="tip">
+            这版是最小验证版本，所以重点是“能打开华泰、能调坐标、能走买卖流程”。<br>
+            你要先在系统里手动开启无障碍服务，再回来执行点位预览。<br>
+            `只预览点位` 模式下会用悬浮圆点标记坐标，不会真正点按。<br>
+            执行填单测试时，程序会先尝试按包名打开华泰 APP，再等待 `打开 APP 后等待` 毫秒后开始执行步骤。<br>
+            真机联调时，建议先逐步测试“买入栏/卖出栏 -> 代码框 -> 价格框 -> 数量框 -> 提交按钮”。<br>
+        </div>
+
+        <pre id="output">等待操作...</pre>
+    </div>
+</div>
+
+<script>
+    const outputEl = document.getElementById('output');
+
+    function setOutput(data) {
+        outputEl.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    }
+
+    function parseBridgeResult(raw) {
+        try {
+            return JSON.parse(raw);
+        } catch (err) {
+            return { ok: false, message: String(raw) };
+        }
+    }
+
+    function buildConfig() {
+        return {
+            packageName: document.getElementById('packageName').value.trim(),
+            action: document.getElementById('action').value,
+            stockCode: document.getElementById('stockCode').value.trim(),
+            price: document.getElementById('price').value.trim(),
+            quantity: document.getElementById('quantity').value.trim(),
+            dryRun: document.getElementById('dryRun').value === 'true',
+            steps: {
+                buyTab: { x: Number(document.getElementById('buyTabX').value), y: Number(document.getElementById('buyTabY').value) },
+                sellTab: { x: Number(document.getElementById('sellTabX').value), y: Number(document.getElementById('sellTabY').value) },
+                stockCode: { x: Number(document.getElementById('codeX').value), y: Number(document.getElementById('codeY').value) },
+                price: { x: Number(document.getElementById('priceX').value), y: Number(document.getElementById('priceY').value) },
+                quantity: { x: Number(document.getElementById('qtyX').value), y: Number(document.getElementById('qtyY').value) },
+                lockButton: { x: Number(document.getElementById('lockBtnX').value), y: Number(document.getElementById('lockBtnY').value) },
+                lockBuyOne: { x: Number(document.getElementById('lockBuyOneX').value), y: Number(document.getElementById('lockBuyOneY').value) },
+                lockSellOne: { x: Number(document.getElementById('lockSellOneX').value), y: Number(document.getElementById('lockSellOneY').value) },
+                submit: { x: Number(document.getElementById('submitX').value), y: Number(document.getElementById('submitY').value) }
+            },
+            timings: {
+                afterOpenAppMs: Number(document.getElementById('afterOpenAppMs').value),
+                afterTabTapMs: Number(document.getElementById('afterTabTapMs').value)
+            }
+        };
+    }
+
+    function syncJsonPreview() {
+        document.getElementById('configJson').value = JSON.stringify(buildConfig(), null, 2);
+    }
+
+    function applyConfig(config) {
+        if (!config) return;
+        document.getElementById('packageName').value = config.packageName || '';
+        document.getElementById('action').value = config.action || 'buy';
+        document.getElementById('stockCode').value = config.stockCode || '';
+        document.getElementById('price').value = config.price || '';
+        document.getElementById('quantity').value = config.quantity || '';
+        document.getElementById('dryRun').value = String(Boolean(config.dryRun));
+
+        const steps = config.steps || {};
+        const timings = config.timings || {};
+
+        document.getElementById('buyTabX').value = steps.buyTab?.x ?? '';
+        document.getElementById('buyTabY').value = steps.buyTab?.y ?? '';
+        document.getElementById('sellTabX').value = steps.sellTab?.x ?? '';
+        document.getElementById('sellTabY').value = steps.sellTab?.y ?? '';
+        document.getElementById('codeX').value = steps.stockCode?.x ?? '';
+        document.getElementById('codeY').value = steps.stockCode?.y ?? '';
+        document.getElementById('priceX').value = steps.price?.x ?? '';
+        document.getElementById('priceY').value = steps.price?.y ?? '';
+        document.getElementById('qtyX').value = steps.quantity?.x ?? '';
+        document.getElementById('qtyY').value = steps.quantity?.y ?? '';
+        document.getElementById('lockBtnX').value = steps.lockButton?.x ?? '';
+        document.getElementById('lockBtnY').value = steps.lockButton?.y ?? '';
+        document.getElementById('lockBuyOneX').value = steps.lockBuyOne?.x ?? '';
+        document.getElementById('lockBuyOneY').value = steps.lockBuyOne?.y ?? '';
+        document.getElementById('lockSellOneX').value = steps.lockSellOne?.x ?? '';
+        document.getElementById('lockSellOneY').value = steps.lockSellOne?.y ?? '';
+        document.getElementById('submitX').value = steps.submit?.x ?? '';
+        document.getElementById('submitY').value = steps.submit?.y ?? '';
+        document.getElementById('afterOpenAppMs').value = timings.afterOpenAppMs ?? 900;
+        document.getElementById('afterTabTapMs').value = timings.afterTabTapMs ?? 320;
+        syncJsonPreview();
+    }
+
+    function applyStatusPayload(data) {
+        if (!data) return;
+        if (data.deviceInfo) {
+            document.getElementById('deviceInfo').value = JSON.stringify(data.deviceInfo, null, 2);
+        }
+        document.getElementById('currentPackage').value = data.currentPackage || '';
+    }
+
+    function bindAutoPreview() {
+        document.querySelectorAll('input, select').forEach((el) => {
+            el.addEventListener('input', syncJsonPreview);
+            el.addEventListener('change', syncJsonPreview);
+        });
+    }
+
+    function bridgeCall(fn) {
+        if (!window.TradeBridge) {
+            throw new Error('TradeBridge not available. Please open this page inside the Android app.');
+        }
+        return fn(window.TradeBridge);
+    }
+
+    async function bootstrap() {
+        bindAutoPreview();
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.getBootstrapConfig()));
+        if (data.saved) {
+            applyConfig(data.saved);
+        } else {
+            applyConfig(data.defaults);
+        }
+        applyStatusPayload(data);
+        setOutput(data);
+    }
+
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.openAccessibilitySettings()));
+        setOutput(data);
+    });
+
+    document.getElementById('btnOpenApp').addEventListener('click', () => {
+        const pkg = document.getElementById('packageName').value.trim();
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.openTargetApp(pkg)));
+        applyStatusPayload(data);
+        setOutput(data);
+    });
+
+    document.getElementById('btnSave').addEventListener('click', () => {
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.saveConfig(JSON.stringify(buildConfig()))));
+        setOutput(data);
+    });
+
+    document.getElementById('btnLoad').addEventListener('click', () => {
+        const config = JSON.parse(bridgeCall((bridge) => bridge.loadSavedConfig()));
+        applyConfig(config);
+        setOutput(config);
+    });
+
+    document.getElementById('btnPreview').addEventListener('click', () => {
+        const pointKey = document.getElementById('previewKey').value;
+        const data = parseBridgeResult(
+            bridgeCall((bridge) => bridge.previewPoint(JSON.stringify(buildConfig()), pointKey))
+        );
+        setOutput(data);
+    });
+
+    document.getElementById('btnStatus').addEventListener('click', () => {
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.getAccessibilityStatus()));
+        applyStatusPayload(data);
+        setOutput(data);
+    });
+
+    document.getElementById('btnRun').addEventListener('click', () => {
+        const data = parseBridgeResult(
+            bridgeCall((bridge) => bridge.runTradeFill(JSON.stringify(buildConfig())))
+        );
+        setOutput(data);
+    });
+
+    bootstrap().catch((err) => setOutput(`初始化失败: ${err.message}`));
+</script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>基础自动化验证</title>
+    <style>
+        :root {
+            --bg: #08111f;
+            --panel: #0f1a2e;
+            --line: #24324d;
+            --text: #eef4ff;
+            --muted: #8ea0bf;
+            --accent: #2ea3ff;
+            --warn: #ff9151;
+        }
+        body {
+            margin: 0;
+            font-family: "Microsoft YaHei", sans-serif;
+            background: radial-gradient(circle at top, #15294a 0%, var(--bg) 48%);
+            color: var(--text);
+        }
+        .page {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 20px 14px 32px;
+        }
+        .panel {
+            background: rgba(15, 26, 46, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 16px;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: 24px;
+        }
+        .sub, .tip {
+            color: var(--muted);
+            line-height: 1.7;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .grid-xy {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .section-title {
+            margin: 18px 0 10px;
+            font-size: 14px;
+            color: #dbe7ff;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+        input, select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #07101d;
+            color: var(--text);
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        .actions, .inline-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .inline-actions {
+            margin-top: 8px;
+        }
+        button {
+            border: none;
+            border-radius: 999px;
+            padding: 10px 14px;
+            background: linear-gradient(135deg, var(--accent), #5cc7ff);
+            color: white;
+            font-size: 13px;
+        }
+        button.secondary {
+            background: linear-gradient(135deg, #425777, #31435d);
+        }
+        button.warn {
+            background: linear-gradient(135deg, #ff7f4d, #ffb056);
+        }
+        pre {
+            margin: 16px 0 0;
+            padding: 14px;
+            background: #050b14;
+            border: 1px solid #1d2a3f;
+            border-radius: 14px;
+            min-height: 120px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #d8e5ff;
+        }
+        .nav {
+            margin-bottom: 14px;
+        }
+        .nav a {
+            color: #8ecbff;
+            text-decoration: none;
+        }
+        @media (max-width: 680px) {
+            .grid, .grid-xy {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <div class="nav"><a href="index.html">返回入口页</a></div>
+    <div class="panel">
+        <h1>基础自动化验证</h1>
+        <p class="sub">
+            这个页面只验证真机无障碍脚本的两个最小能力：<br>
+            1. 按坐标点击一个按钮或区域。<br>
+            2. 按坐标读取附近文本并复制到系统剪贴板。<br>
+        </p>
+
+        <div class="grid">
+            <div>
+                <label for="packageName">目标 App 包名</label>
+                <input id="packageName" placeholder="可空；填写后执行前会先尝试拉起该 App">
+            </div>
+            <div>
+                <label for="dryRun">调试模式</label>
+                <select id="dryRun">
+                    <option value="true" selected>只预览点位</option>
+                    <option value="false">真实执行</option>
+                </select>
+            </div>
+            <div>
+                <label for="startDelayMs">打开 App 后等待（毫秒）</label>
+                <input id="startDelayMs" value="900">
+            </div>
+            <div>
+                <label for="longPressMs">文本长按时长（毫秒）</label>
+                <input id="longPressMs" value="650">
+            </div>
+            <div>
+                <label for="useLongPress">复制前动作</label>
+                <select id="useLongPress">
+                    <option value="true" selected>先长按再取文本</option>
+                    <option value="false">只点按再取文本</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="section-title">设备环境</div>
+        <div class="grid">
+            <div>
+                <label for="deviceInfo">屏幕与 App 信息</label>
+                <textarea id="deviceInfo" readonly></textarea>
+            </div>
+            <div>
+                <label for="currentPackage">当前前台包名</label>
+                <input id="currentPackage" readonly>
+                <label for="lastCopiedText" style="margin-top: 12px;">最近复制文本</label>
+                <textarea id="lastCopiedText" readonly></textarea>
+                <div class="inline-actions">
+                    <button class="secondary" id="btnStatus">刷新状态</button>
+                    <button class="secondary" id="btnOpenApp">打开目标 App</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-title">点击验证坐标</div>
+        <div class="grid-xy">
+            <div><label for="tapX">点击点 X</label><input id="tapX" value="300"></div>
+            <div><label for="tapY">点击点 Y</label><input id="tapY" value="1200"></div>
+        </div>
+
+        <div class="section-title">文本复制验证坐标</div>
+        <div class="grid-xy">
+            <div><label for="textX">文本点 X</label><input id="textX" value="300"></div>
+            <div><label for="textY">文本点 Y</label><input id="textY" value="900"></div>
+        </div>
+
+        <div class="section-title">单点预览</div>
+        <div class="grid">
+            <div>
+                <label for="previewKey">预览点位</label>
+                <select id="previewKey">
+                    <option value="tapPoint">点击点</option>
+                    <option value="textPoint">文本点</option>
+                </select>
+                <div class="inline-actions">
+                    <button class="secondary" id="btnPreview">预览点位</button>
+                    <button class="warn" id="btnOpenSettings">打开无障碍设置</button>
+                </div>
+            </div>
+            <div>
+                <label for="configJson">配置 JSON 预览</label>
+                <textarea id="configJson" readonly></textarea>
+            </div>
+        </div>
+
+        <div class="actions" style="margin-top: 18px;">
+            <button id="btnRunTap">执行点击验证</button>
+            <button id="btnRunCopy">执行复制验证</button>
+            <button id="btnReadClipboard" class="secondary">读取最近复制文本</button>
+        </div>
+
+        <p class="tip">
+            第一步建议先拿任意带按钮和文本的 App 做验证，比如系统设置页、浏览器、备忘录。<br>
+            如果“点击验证”能稳定命中，且“复制验证”能把点位附近的文本放进剪贴板，就说明无障碍自动化这条路在真机上是可行的。<br>
+            这里的“复制”第一版不是精确框选区域，而是尝试通过点位附近的无障碍节点读取文本并复制，适合做能力验证。<br>
+        </p>
+
+        <pre id="output">等待操作...</pre>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = 'basicAutomationConfigV1';
+    const outputEl = document.getElementById('output');
+
+    function setOutput(data) {
+        outputEl.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    }
+
+    function parseBridgeResult(raw) {
+        try {
+            return JSON.parse(raw);
+        } catch (err) {
+            return { ok: false, message: String(raw) };
+        }
+    }
+
+    function bridgeCall(fn) {
+        if (!window.TradeBridge) {
+            throw new Error('TradeBridge not available. Please open this page inside the Android app.');
+        }
+        return fn(window.TradeBridge);
+    }
+
+    function buildConfig() {
+        return {
+            packageName: document.getElementById('packageName').value.trim(),
+            dryRun: document.getElementById('dryRun').value === 'true',
+            startDelayMs: Number(document.getElementById('startDelayMs').value),
+            longPressMs: Number(document.getElementById('longPressMs').value),
+            useLongPress: document.getElementById('useLongPress').value === 'true',
+            tapPoint: {
+                x: Number(document.getElementById('tapX').value),
+                y: Number(document.getElementById('tapY').value)
+            },
+            textPoint: {
+                x: Number(document.getElementById('textX').value),
+                y: Number(document.getElementById('textY').value)
+            }
+        };
+    }
+
+    function syncJsonPreview() {
+        const config = buildConfig();
+        document.getElementById('configJson').value = JSON.stringify(config, null, 2);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function applyConfig(config) {
+        if (!config) return;
+        document.getElementById('packageName').value = config.packageName || '';
+        document.getElementById('dryRun').value = String(Boolean(config.dryRun));
+        document.getElementById('startDelayMs').value = config.startDelayMs ?? 900;
+        document.getElementById('longPressMs').value = config.longPressMs ?? 650;
+        document.getElementById('useLongPress').value = String(config.useLongPress !== false);
+        document.getElementById('tapX').value = config.tapPoint?.x ?? 300;
+        document.getElementById('tapY').value = config.tapPoint?.y ?? 1200;
+        document.getElementById('textX').value = config.textPoint?.x ?? 300;
+        document.getElementById('textY').value = config.textPoint?.y ?? 900;
+        syncJsonPreview();
+    }
+
+    function applyStatusPayload(data) {
+        if (!data) return;
+        if (data.deviceInfo) {
+            document.getElementById('deviceInfo').value = JSON.stringify(data.deviceInfo, null, 2);
+        }
+        document.getElementById('currentPackage').value = data.currentPackage || '';
+        if (typeof data.lastCopiedText === 'string') {
+            document.getElementById('lastCopiedText').value = data.lastCopiedText;
+        }
+    }
+
+    function bindAutoPreview() {
+        document.querySelectorAll('input, select').forEach((el) => {
+            el.addEventListener('input', syncJsonPreview);
+            el.addEventListener('change', syncJsonPreview);
+        });
+    }
+
+    function loadLocalConfig() {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        } catch (err) {
+            return null;
+        }
+    }
+
+    async function bootstrap() {
+        bindAutoPreview();
+        applyConfig(loadLocalConfig() || {
+            dryRun: true,
+            startDelayMs: 900,
+            longPressMs: 650,
+            useLongPress: true,
+            tapPoint: { x: 300, y: 1200 },
+            textPoint: { x: 300, y: 900 }
+        });
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.getAccessibilityStatus()));
+        applyStatusPayload(data);
+        setOutput(data);
+    }
+
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.openAccessibilitySettings()));
+        setOutput(data);
+    });
+
+    document.getElementById('btnOpenApp').addEventListener('click', () => {
+        const pkg = document.getElementById('packageName').value.trim();
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.openTargetApp(pkg)));
+        setOutput(data);
+    });
+
+    document.getElementById('btnStatus').addEventListener('click', () => {
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.getAccessibilityStatus()));
+        applyStatusPayload(data);
+        setOutput(data);
+    });
+
+    document.getElementById('btnPreview').addEventListener('click', () => {
+        const pointKey = document.getElementById('previewKey').value;
+        const data = parseBridgeResult(
+            bridgeCall((bridge) => bridge.previewPoint(JSON.stringify(buildConfig()), pointKey))
+        );
+        setOutput(data);
+    });
+
+    document.getElementById('btnRunTap').addEventListener('click', () => {
+        const data = parseBridgeResult(
+            bridgeCall((bridge) => bridge.runBasicTap(JSON.stringify(buildConfig())))
+        );
+        setOutput(data);
+    });
+
+    document.getElementById('btnRunCopy').addEventListener('click', () => {
+        const data = parseBridgeResult(
+            bridgeCall((bridge) => bridge.runCopyProbe(JSON.stringify(buildConfig())))
+        );
+        setOutput(data);
+    });
+
+    document.getElementById('btnReadClipboard').addEventListener('click', () => {
+        const data = parseBridgeResult(bridgeCall((bridge) => bridge.getLastCopiedText()));
+        if (typeof data.text === 'string') {
+            document.getElementById('lastCopiedText').value = data.text;
+        }
+        setOutput(data);
+    });
+
+    bootstrap().catch((err) => setOutput(`初始化失败: ${err.message}`));
+</script>
+</body>
+</html>
